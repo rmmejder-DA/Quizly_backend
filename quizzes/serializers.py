@@ -3,7 +3,7 @@
 from rest_framework import serializers
 
 from quizzes.models import Quiz, QuizQuestion
-from quizzes.utils import is_youtube_url
+from quizzes.utils import canonical_youtube_url, is_youtube_url
 
 
 class QuestionSerializer(serializers.ModelSerializer):
@@ -26,6 +26,12 @@ class QuizSerializer(serializers.ModelSerializer):
     """Quiz with its questions. Only title and description are writable."""
 
     questions = QuestionSerializer(many=True, read_only=True)
+
+    def to_representation(self, instance):
+        """Expose video_url in the watch format the frontend can embed."""
+        data = super().to_representation(instance)
+        data['video_url'] = canonical_youtube_url(data['video_url'])
+        return data
 
     class Meta:
         model = Quiz

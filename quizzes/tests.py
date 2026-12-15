@@ -1,6 +1,7 @@
 """Tests for quiz creation validation, owner access and partial updates."""
 
-from unittest.mock import patch
+import json
+from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, override_settings
@@ -10,9 +11,12 @@ from rest_framework.test import APITestCase
 from quizzes.models import Quiz, QuizQuestion
 from quizzes.utils import (
     QuizGenerationError,
+    build_download_options,
+    canonical_youtube_url,
     is_youtube_url,
     request_quiz_data,
     validate_quiz_data,
+    whisper_options,
 )
 
 User = get_user_model()
@@ -33,12 +37,24 @@ def build_question(number):
 class QuizUrlTests(SimpleTestCase):
     """Covers the YouTube URL check and the AI result validation."""
 
+    def test_download_uses_a_short_audio_clip(self):
+        """Generation downloads a short clip and uses fast Whisper decoding."""
+        options = build_download_options('C:/temp')
+        self.assertIn('download_ranges', options)
+        self.assertTrue(options['force_keyframes_at_cuts'])
+        self.assertEqual(whisper_options()['beam_size'], 1)
+        self.assertFalse(whisper_options()['fp16'])
+
     def test_only_youtube_hosts_are_accepted(self):
         """YouTube watch and short links pass, other hosts are rejected."""
         self.assertTrue(
             is_youtube_url('https://www.youtube.com/watch?v=example')
         )
         self.assertTrue(is_youtube_url('https://youtu.be/example'))
+        self.assertEqual(
+            canonical_youtube_url('https://youtu.be/example'),
+            'https://www.youtube.com/watch?v=example',
+        )
         self.assertFalse(is_youtube_url('https://vimeo.com/123'))
 
     def test_quiz_with_wrong_question_count_is_rejected(self):
@@ -70,6 +86,29 @@ class QuizUrlTests(SimpleTestCase):
         )
         with self.assertRaises(QuizGenerationError):
             request_quiz_data('Transkript')
+
+    @override_settings(
+        GEMINI_API_KEY='test-key', GEMINI_MODEL='gemini-3.5-flash-lite'
+    )
+    @patch('quizzes.utils.genai.Client')
+    def test_unavailable_model_falls_back_to_next_model(self, client_class):
+        """A 503 from the first model is retried with the next model."""
+        unavailable = genai_errors.ServerError(
+            503, {'error': {'code': 503, 'message': 'UNAVAILABLE'}}
+        )
+        success = MagicMock()
+        success.text = json.dumps({'title': 'Fallback'})
+        generate_content = client_class.return_value.models.generate_content
+        generate_content.side_effect = [unavailable, success]
+
+        quiz_data = request_quiz_data('Transkript')
+
+        self.assertEqual(quiz_data['title'], 'Fallback')
+        self.assertEqual(generate_content.call_count, 2)
+        self.assertEqual(
+            generate_content.call_args_list[1].kwargs['model'],
+            'gemini-3.5-flash',
+        )
 
 
 class QuizApiTests(APITestCase):

@@ -1,6 +1,6 @@
 # Quizzy Backend
 
-Django-REST-Framework-Backend für Quizzy. Aus einem YouTube-Video wird per Audio-Download, Transkription (Whisper) und KI (Google Gemini) ein Quiz mit 10 Fragen und je 4 Antwortmöglichkeiten erstellt.
+Django-REST-Framework-Backend für Quizzy. Aus einem YouTube-Video wird per Audio-Download, Transkription (Whisper) und KI (Google Gemini) ein Quiz mit 10 Fragen und je 4 Antwortmöglichkeiten erstellt. Damit die Generierung auf der CPU kurz bleibt, werden nur die ersten drei Minuten des Videos heruntergeladen und mit dem Whisper-Modell `tiny` transkribiert.
 
 ## Voraussetzungen
 
@@ -26,23 +26,69 @@ GEMINI_API_KEY=dein-gemini-api-key
 # optional
 DJANGO_SECRET_KEY=ein-langer-zufaelliger-string
 DJANGO_DEBUG=True
-GEMINI_MODEL=gemini-2.5-flash
-WHISPER_MODEL=base
+GEMINI_MODEL=gemini-3.5-flash
+WHISPER_MODEL=tiny
 # nur bei HTTPS setzen
 AUTH_COOKIE_SECURE=False
 ```
 
 Die `.env` darf nicht ins Repository committet werden (ist in der `.gitignore` eingetragen).
 
-## Starten
+## So startest du alles
+
+Du brauchst zwei Fenster. Eins für das Backend. Eins für das Frontend. Beide müssen laufen. Dann erst den Browser öffnen.
+
+Die Seite darf nur unter `127.0.0.1` geöffnet werden. Nicht unter `localhost`. Das Frontend ruft die API fest unter `http://127.0.0.1:8000/api/` auf. `localhost` und `127.0.0.1` sind für den Browser zwei verschiedene Häuser. Die Login-Kekse kommen dann nicht mit, und du wirst wieder zum Login geschickt.
+
+### 1. Backend starten
+
+Öffne PowerShell. Tippe diese Zeilen nacheinander. Warte, bis eine Zeile fertig ist.
 
 ```powershell
+cd C:\Projekt\Quizzy_backend
+.\.venv\Scripts\activate
 python manage.py migrate
-python manage.py createsuperuser   # optional, für das Admin-Panel
-python manage.py runserver localhost:8000
+python manage.py runserver 127.0.0.1:8000
 ```
 
-Frontend und Backend laufen beide auf `localhost`. Das Frontend spricht die API unter `http://localhost:8000/api/` an (siehe `API_BASE_URL` in `config.js`). Die Auth-Cookies sind mit `SameSite=Lax` gesetzt. Browser speichern Cookies pro Host, daher muss die API auf demselben Host wie das Frontend laufen (`localhost`, nicht `127.0.0.1`). CORS erlaubt Anfragen von `localhost` und `127.0.0.1` mit beliebigem Port.
+Fertig ist das Backend, wenn dort `Starting development server at http://127.0.0.1:8000/` steht. Dieses Fenster nicht schließen.
+
+Das Admin-Panel ist freiwillig. Dafür in einem neuen Fenster, nach `activate`:
+
+```powershell
+python manage.py createsuperuser
+```
+
+### 2. Frontend starten
+
+Öffne ein zweites PowerShell-Fenster. Tippe:
+
+```powershell
+cd C:\Projekt\Quizzy_frontend\project.Quizly
+npx serve -l 3000 .
+```
+
+Fertig ist das Frontend, wenn dort eine lokale Adresse mit Port `3000` steht. Dieses Fenster auch nicht schließen.
+
+Im Ordner liegt `serve.json` mit `"cleanUrls": false`. Das ist wichtig. Ohne diese Datei macht `serve` aus `quizoverview.html?id=5` die Adresse `/pages/quizoverview` und wirft die Zahl weg. Dann zeigt die Seite `undefined`.
+
+### 3. Im Browser öffnen
+
+Tippe genau diese Adresse in die Adresszeile:
+
+```text
+http://127.0.0.1:3000
+```
+
+Nicht `http://localhost:3000`.
+
+Ein Quiz öffnest du nur so, mit `.html` und mit einer Zahl:
+
+```text
+http://127.0.0.1:3000/pages/quizoverview.html?id=1
+```
+
+`id=1` ist die Nummer des Quiz. Steht keine `?id=` in der Adresse, kennt die Seite kein Quiz. Dann sind Headline und Description `undefined`.
 
 ## Endpoints
 
