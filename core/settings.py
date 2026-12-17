@@ -31,9 +31,12 @@ SECRET_KEY = os.environ.get(
 )
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DJANGO_DEBUG', 'True') == 'True'
+DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
 
-ALLOWED_HOSTS = ['*']
+# YouTube embeds need the referrer, otherwise they fail with error 153.
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+
+ALLOWED_HOSTS = ['127.0.0.1']
 
 
 # Application definition
@@ -155,9 +158,12 @@ FRONTEND_DIR = Path(
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'auth_app.api.authentication.CookieJWTAuthentication',
+        # Session login (api-auth/login/) for the browsable API header.
+        'rest_framework.authentication.SessionAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
+        'rest_framework.permissions.IsAuthenticatedOrReadOnly'
     ],
 }
 

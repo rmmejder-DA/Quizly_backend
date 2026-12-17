@@ -2,6 +2,7 @@
 
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
 
 from auth_app.api.cookies import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME
 
@@ -63,6 +64,56 @@ class LoginLogoutTests(APITestCase):
         return self.client.post(
             LOGIN_URL, {'username': 'alice', 'password': password}
         )
+
+    def test_browsable_api_shows_login_form(self):
+        """The browsable API page offers username and password fields."""
+        response = self.client.get(LOGIN_URL, HTTP_ACCEPT='text/html')
+        self.assertContains(
+            response, 'name="username"', status_code=405
+        )
+        self.assertContains(
+            response, 'name="password"', status_code=405
+        )
+
+    def test_browsable_api_header_links_to_session_login(self):
+        """The browsable API header offers a Log in link for superusers."""
+        response = self.client.get(LOGIN_URL, HTTP_ACCEPT='text/html')
+        self.assertContains(
+            response, "href='/api-auth/login/", status_code=405
+        )
+
+    def test_browsable_api_header_shows_superuser_name(self):
+        """After a session login the header shows the superuser's name."""
+        get_user_model().objects.create_superuser(
+            username='admin_user', email='a@example.com', password='pw-123'
+        )
+        self.client.login(username='admin_user', password='pw-123')
+        response = self.client.get(LOGIN_URL, HTTP_ACCEPT='text/html')
+        self.assertContains(
+            response, 'admin_user', status_code=405
+        )
+
+    def test_browsable_api_header_logout_ends_session(self):
+        """The header's logout form ends the superuser session."""
+        get_user_model().objects.create_superuser(
+            username='admin_user', email='a@example.com', password='pw-123'
+        )
+        self.client.login(username='admin_user', password='pw-123')
+        self.client.post('/api-auth/logout/', HTTP_ACCEPT='text/html')
+        response = self.client.get(LOGIN_URL, HTTP_ACCEPT='text/html')
+        self.assertNotContains(
+            response, 'admin_user', status_code=405
+        )
+
+    def test_browsable_logout_clears_jwt_cookies(self):
+        """Header logout removes the JWT cookies and blacklists the refresh."""
+        self.login()
+        response = self.client.post(
+            '/api-auth/logout/', HTTP_ACCEPT='text/html'
+        )
+        self.assertEqual(response.cookies[ACCESS_COOKIE_NAME].value, '')
+        self.assertEqual(response.cookies[REFRESH_COOKIE_NAME].value, '')
+        self.assertEqual(BlacklistedToken.objects.count(), 1)
 
     def test_login_sets_http_only_cookies(self):
         """A valid login sets the access and refresh cookies."""

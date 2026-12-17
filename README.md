@@ -18,11 +18,37 @@ The Django project also serves the frontend, so the whole application runs from 
 
 ## Setup
 
+### 1. Clone the repository
+
+```powershell
+git clone https://github.com/rmmejder-DA/Quizly_backend.git
+cd Quizly_backend
+```
+
+### 2. Install FFmpeg
+
+FFmpeg is a system tool and is not installed by `pip`. Install it first (see Requirements) and check it:
+
+```powershell
+ffmpeg -version
+```
+
+### 3. Create a virtual environment and install the Python packages
+
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\activate
 pip install -r requirements.txt
 ```
+
+The packages include `openai-whisper`, which downloads its model on first use, and `yt-dlp`.
+Installing `openai-whisper` also needs PyTorch, so the first install can take several minutes.
+
+### 4. Frontend (optional, for the full app)
+
+The frontend is a separate repository and is not part of this project. To serve it from this
+server, clone it next to this folder and make sure `FRONTEND_DIR` in `core/settings.py` points
+to its folder. Without it, the API still works at `http://127.0.0.1:8000/api/`.
 
 Create a `.env` file in the project root:
 

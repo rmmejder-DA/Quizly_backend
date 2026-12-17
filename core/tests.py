@@ -32,6 +32,13 @@ class FrontendServingTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Quizly')
 
+    def test_referrer_policy_allows_youtube_embeds(self):
+        with override_settings(FRONTEND_DIR=self.root):
+            response = self.client.get('/')
+        policy = response['Referrer-Policy']
+        response.close()
+        self.assertEqual(policy, 'strict-origin-when-cross-origin')
+
     def test_nested_html_is_served(self):
         with override_settings(FRONTEND_DIR=self.root):
             response = self.client.get('/pages/login.html')
