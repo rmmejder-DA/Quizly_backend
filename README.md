@@ -1,4 +1,4 @@
-# Quizzy Backend
+# Quizly Backend
 
 A Django REST Framework backend that transforms YouTube videos into interactive quizzes. The service downloads audio from a YouTube video, transcribes it using Whisper, and leverages Google Gemini AI to generate a quiz with 10 questions and 4 multiple-choice answers each. To optimize CPU usage, only the first 3 minutes of the video are downloaded and transcribed using the `tiny` Whisper model.
 
