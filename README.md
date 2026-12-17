@@ -65,12 +65,25 @@ python manage.py createsuperuser
 
 ```powershell
 cd C:\Projekt\Quizzy_frontend\project.Quizly
-npx serve -l 3000 .
+.\start.ps1
 ```
 
-Fertig ist das Frontend, wenn dort eine lokale Adresse mit Port `3000` steht. Dieses Fenster auch nicht schließen.
+Moment! Diese beiden Dateien sind nicht im Frontend-Ordner:
+- `C:\Projekt\Quizzy_backend\frontend\serve.json`
+- `C:\Projekt\Quizzy_backend\frontend\start.ps1`
 
-Im Ordner liegt `serve.json` mit `"cleanUrls": false`. Das ist wichtig. Ohne diese Datei macht `serve` aus `quizoverview.html?id=5` die Adresse `/pages/quizoverview` und wirft die Zahl weg. Dann zeigt die Seite `undefined`.
+Du brauchst sie zuerst von hier:
+
+```powershell
+Copy-Item C:\Projekt\Quizzy_backend\frontend\serve.json -Destination C:\Projekt\Quizzy_frontend\project.Quizly\
+Copy-Item C:\Projekt\Quizzy_backend\frontend\start.ps1 -Destination C:\Projekt\Quizzy_frontend\project.Quizly\
+```
+
+Das Skript startet `serve` immer in diesem Ordner und nur auf `127.0.0.1:3000`. Nicht eine Ebene höher in `Quizzy_frontend` starten. Dann zeigt der Browser „Index of project.Quizly“, also eine Dateiliste, und nicht die Seite.
+
+Fertig ist das Frontend, wenn im Terminal `http://127.0.0.1:3000` steht. Dieses Fenster nicht schließen. Läuft `serve` schon, dort mit Strg+C beenden und `.\start.ps1` neu starten.
+
+Die Datei `serve.json` mit `"cleanUrls": false` ist wichtig. Ohne diese Datei macht `serve` aus `quizoverview.html?id=5` die Adresse `/pages/quizoverview` und wirft die Zahl weg. Dann zeigt die Seite `undefined`.
 
 ### 3. Im Browser öffnen
 
