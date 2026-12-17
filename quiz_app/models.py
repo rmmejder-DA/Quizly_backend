@@ -1,7 +1,6 @@
 """Database models for AI generated quizzes and their questions."""
 
 from django.conf import settings
-from django.core.exceptions import ValidationError
 from django.db import models
 
 
@@ -21,6 +20,8 @@ class Quiz(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        verbose_name = 'Quiz'
+        verbose_name_plural = 'Quizze'
 
     def __str__(self):
         """Return the quiz title."""
@@ -43,14 +44,9 @@ class QuizQuestion(models.Model):
 
     class Meta:
         ordering = ['id']
+        verbose_name = 'Quizfrage'
+        verbose_name_plural = 'Quizfragen'
 
     def __str__(self):
         """Return the question text."""
         return self.question_title
-
-    def clean(self):
-        """Ensure the correct answer is one of the offered options."""
-        if self.answer not in (self.question_options or []):
-            raise ValidationError(
-                {'answer': 'Die Antwort muss eine der Optionen sein.'}
-            )

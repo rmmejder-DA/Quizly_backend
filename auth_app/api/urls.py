@@ -1,8 +1,8 @@
-"""URL routes for authentication endpoints."""
+"""URL routes for authentication endpoints, mounted under /api/."""
 
 from django.urls import path
 
-from accounts.views import (
+from auth_app.api.views import (
     CookieTokenRefreshView,
     LoginView,
     LogoutView,

@@ -1,24 +1,31 @@
-"""API views for registration, login, logout and token refresh."""
+"""API views for registration, login, logout and token refresh.
 
+Registration, login and token refresh are open by design: a visitor has no
+session yet, so these endpoints must be reachable without authentication.
+"""
+
+from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from accounts.serializers import (
+from auth_app.api.cookies import (
+    REFRESH_COOKIE_NAME,
+    delete_auth_cookies,
+    set_access_cookie,
+    set_auth_cookies,
+)
+from auth_app.api.serializers import (
     LoginSerializer,
     RegisterSerializer,
     UserSerializer,
 )
-from accounts.utils import (
-    REFRESH_COOKIE_NAME,
+from auth_app.api.tokens import (
     authenticate_user,
     blacklist_user_tokens,
-    delete_auth_cookies,
     issue_access_token,
-    set_access_cookie,
-    set_auth_cookies,
 )
 
 
@@ -31,10 +38,12 @@ class RegisterView(APIView):
     def post(self, request):
         """Validate the registration data and store the new user."""
         serializer = RegisterSerializer(data=request.data)
-        if not serializer.is_valid():
-            return Response(serializer.errors, status=400)
+        serializer.is_valid(raise_exception=True)
         serializer.save()
-        return Response({'detail': 'User created successfully!'}, status=201)
+        return Response(
+            {'detail': 'User created successfully!'},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class LoginView(APIView):
@@ -49,10 +58,15 @@ class LoginView(APIView):
         serializer.is_valid(raise_exception=True)
         user = authenticate_user(request, serializer.validated_data)
         if user is None:
-            return Response({'detail': 'Ungültige Anmeldedaten.'}, status=401)
-        user_data = UserSerializer(user).data
+            return Response(
+                {'detail': 'Ungültige Anmeldedaten.'},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
         response = Response(
-            {'detail': 'Login successfully!', 'user': user_data}
+            {
+                'detail': 'Login successfully!',
+                'user': UserSerializer(user).data,
+            }
         )
         return set_auth_cookies(response, RefreshToken.for_user(user))
 
@@ -71,8 +85,7 @@ class LogoutView(APIView):
                     'Log-Out successfully! All Tokens will be deleted. '
                     'Refresh token is now invalid.'
                 ),
-            },
-            status=200,
+            }
         )
         return delete_auth_cookies(response)
 
@@ -92,7 +105,7 @@ class CookieTokenRefreshView(APIView):
         except TokenError:
             return Response(
                 {'detail': 'Refresh token ist ungültig oder fehlt.'},
-                status=401,
+                status=status.HTTP_401_UNAUTHORIZED,
             )
-        response = Response({'detail': 'Token refreshed'}, status=200)
+        response = Response({'detail': 'Token refreshed'})
         return set_access_cookie(response, access_token)

@@ -16,10 +16,13 @@ Including another URLconf
 """
 
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
+
+from core.frontend import serve_frontend
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('api/', include('accounts.urls')),
-    path('api/', include('quizzes.urls')),
+    path('api/', include('auth_app.api.urls')),
+    path('api/', include('quiz_app.api.urls')),
+    re_path(r'^(?P<path>.*)$', serve_frontend, name='frontend'),
 ]

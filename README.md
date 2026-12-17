@@ -1,155 +1,113 @@
 # Quizly Backend
 
-A Django REST Framework backend that transforms YouTube videos into interactive quizzes. The service downloads audio from a YouTube video, transcribes it using Whisper, and leverages Google Gemini AI to generate a quiz with 10 questions and 4 multiple-choice answers each. To optimize CPU usage, only the first 3 minutes of the video are downloaded and transcribed using the `tiny` Whisper model.
+Quizly is a Django REST API that turns a YouTube video into a 10-question quiz.
+The pipeline downloads the audio with **yt-dlp**, transcribes it locally with
+**OpenAI Whisper**, and generates the questions with **Google Gemini Flash**.
+Authentication uses JWT tokens stored in HTTP-only cookies.
 
-## 📋 Requirements
+The Django project also serves the frontend, so the whole application runs from one server.
 
-- Python 3.12 or newer
-- **FFmpeg must be installed globally and available in `PATH`.** Both yt-dlp and Whisper need it for audio conversion. Verify with `ffmpeg -version`.
-- Google Gemini API key
+## Requirements
 
-## 🚀 Setup
+- Python 3.11 or newer
+- **FFmpeg installed globally** and available on the `PATH`. Whisper needs it to read audio files.
+  - Windows: `winget install Gyan.FFmpeg`, then restart the terminal.
+  - macOS: `brew install ffmpeg`
+  - Linux: `sudo apt install ffmpeg`
+- A Gemini API key from Google AI Studio (the Flash model is free to use)
+
+## Setup
 
 ```powershell
-cd C:\Projekt\Quizzy_backend
 python -m venv .venv
-.venv\Scripts\activate
+.\.venv\Scripts\activate
 pip install -r requirements.txt
 ```
-
-## ⚙️ Configuration
 
 Create a `.env` file in the project root:
 
 ```env
+SECRET_KEY=change-me
+DEBUG=True
 GEMINI_API_KEY=your-gemini-api-key
-# Optional settings
-DJANGO_SECRET_KEY=a-long-random-string
-DJANGO_DEBUG=True
-GEMINI_MODEL=gemini-3.5-flash
-WHISPER_MODEL=tiny
-# Only set for HTTPS
-AUTH_COOKIE_SECURE=False
 ```
 
-The `.env` file is in `.gitignore` and should never be committed.
-
-## 🎯 Getting Started
-
-You need **two separate terminal windows**: one for the backend, one for the frontend. Both must be running before opening your browser.
-
-> ⚠️ **Important:** Always use `127.0.0.1` in your browser, never `localhost`. The frontend hardcodes `http://127.0.0.1:8000/api/` for API calls. For security, browsers treat `localhost` and `127.0.0.1` as different hosts, so authentication cookies won't be sent if you switch between them.
-
-### Step 1: Start the Backend
-
-Open PowerShell and run:
+Then create the database and start the server:
 
 ```powershell
-cd C:\Projekt\Quizzy_backend
-.\.venv\Scripts\activate
 python manage.py migrate
+python manage.py createsuperuser
 python manage.py runserver 127.0.0.1:8000
 ```
 
-✅ The backend is ready when you see: `Starting development server at http://127.0.0.1:8000/`
+Open <http://127.0.0.1:8000/> in the browser. Always use `127.0.0.1`, not `localhost`,
+because the frontend calls `http://127.0.0.1:8000/api/`.
 
-**Keep this window open.** Don't close it.
+### Database note
 
-**Optional—Create Admin User:**
+The apps were renamed (`accounts` → `auth_app`, `quizzes` → `quiz_app`). If you have an
+old local `db.sqlite3`, delete it and run `python manage.py migrate` again. The database
+is not stored in Git.
 
-If you want to access `/admin/`, open a new PowerShell window and run:
+## Project structure
+
+```
+core/          Project settings, root URL routing, frontend serving
+auth_app/      Registration, login, logout, token refresh (api/ folder)
+quiz_app/      Quiz models, admin, quiz API and pipeline (api/ and services/ folders)
+```
+
+- `auth_app/api/` and `quiz_app/api/` contain `serializers.py`, `views.py`, `urls.py`, and the permission and authentication classes.
+- `quiz_app/services/` contains the pipeline: `youtube.py` (yt-dlp), `transcription.py` (Whisper), `gemini.py` (Gemini), `quiz_service.py` (orchestration) and `errors.py`.
+
+## API
+
+All endpoints are under `/api/`.
+
+| Method | Endpoint | Description | Auth |
+|---|---|---|---|
+| POST | `/api/register/` | Create a user | No |
+| POST | `/api/login/` | Log in, sets `access_token` and `refresh_token` cookies | No |
+| POST | `/api/logout/` | Blacklist refresh token, delete cookies | Cookie |
+| POST | `/api/token/refresh/` | Issue a new access token from the refresh cookie | Cookie |
+| GET | `/api/quizzes/` | List the user's quizzes | Cookie |
+| POST | `/api/quizzes/` | Create a quiz from a YouTube URL (`{"url": "..."}`) | Cookie |
+| GET / PATCH / DELETE | `/api/quizzes/<id>/` | Read, update title/description, or delete a quiz | Cookie (owner only) |
+
+Status codes: `201` created, `204` no content, `400` validation error, `401` not logged in,
+`403` not the owner, `404` not found.
+
+Authentication: JWT in HTTP-only cookies. `access_token` lasts 15 minutes, `refresh_token` lasts 7 days.
+Login errors use a generic message for security.
+
+Note: `login/`, `logout/`, `register/` and `token/refresh/` are action-named. They are kept
+because the frontend calls these exact paths.
+
+## Admin
+
+Open <http://127.0.0.1:8000/admin/> with the superuser account. Quizzes and their
+questions can be edited there. Each question checks that the correct answer is one of its options.
+
+## Tests and coverage
 
 ```powershell
-cd C:\Projekt\Quizzy_backend
-.\.venv\Scripts\activate
-python manage.py createsuperuser
+python manage.py test auth_app quiz_app core
+python -m coverage run --source=auth_app,quiz_app,core --omit=*/migrations/*,*/tests.py manage.py test auth_app quiz_app core
+python -m coverage report -m
 ```
 
-### Step 2: Start the Frontend
+The tests mock yt-dlp, Whisper and Gemini, so they do not need FFmpeg, network access or an API key.
 
-> 📝 **Note:** The frontend source code lives in `C:\Projekt\Quizzy_frontend\project.Quizly`, but this repository includes helper files for easy startup.
+## Frontend requirements (not part of this repository)
 
-Open a new PowerShell window:
+The frontend is served from the sibling folder configured in `core/settings.py` (`FRONTEND_DIR`).
+It must keep the API base URL `http://127.0.0.1:8000/api/`. Its pages are the login, the
+registration, the dashboard with the YouTube URL input, the quiz detail, the quiz play view,
+and the result view. Legal pages (imprint and privacy policy) are linked in the footer and must
+be updated with the operator's data.
 
-```powershell
-cd C:\Projekt\Quizzy_frontend\project.Quizly
-.\start.ps1
-```
+## Open checklist items
 
-**First time setup:** Copy the helper files from this backend repo to the frontend directory:
-
-```powershell
-Copy-Item C:\Projekt\Quizzy_backend\frontend\serve.json -Destination C:\Projekt\Quizzy_frontend\project.Quizly\
-Copy-Item C:\Projekt\Quizzy_backend\frontend\start.ps1 -Destination C:\Projekt\Quizzy_frontend\project.Quizly\
-```
-
-✅ The frontend is ready when you see: `http://127.0.0.1:3000`
-
-**Keep this window open.** Don't close it.
-
-> ⚠️ **Important:** Always run `start.ps1` **inside** the frontend directory, not from a parent folder. Otherwise, you'll see a directory listing instead of the app.
-
-### Step 3: Open in Browser
-
-Navigate to:
-
-```
-http://127.0.0.1:3000
-```
-
-Access a quiz with its ID in the URL:
-
-```
-http://127.0.0.1:3000/pages/quizoverview.html?id=1
-```
-
----
-
-## 📡 API Endpoints
-
-All endpoints are under `/api/`. Authentication uses HTTP-only cookies: `access_token` and `refresh_token`.
-
-| Method | Path | Description | Requires Auth |
-|--------|------|-------------|---------------|
-| POST | `/api/register/` | Register new user (`username`, `email`, `password`, `confirmed_password`) | ❌ |
-| POST | `/api/login/` | Login and set cookies (`username`, `password`) | ❌ |
-| POST | `/api/logout/` | Invalidate all user tokens | ✅ |
-| POST | `/api/token/refresh/` | Refresh access token using refresh token | ❌ |
-| GET | `/api/quizzes/` | List user's quizzes | ✅ |
-| POST | `/api/quizzes/` | Create quiz from YouTube URL (`url`) | ✅ |
-| GET | `/api/quizzes/<id>/` | Retrieve quiz and questions | ✅ Owner only |
-| PATCH | `/api/quizzes/<id>/` | Update title and description | ✅ Owner only |
-| DELETE | `/api/quizzes/<id>/` | Delete quiz | ✅ Owner only |
-
-**Note:** PUT requests are intentionally not supported; use PATCH instead.
-
-**Error Handling:**
-- Invalid YouTube URL or download failure: `400 Bad Request`
-- AI generation failure: `500 Internal Server Error`
-
----
-
-## 🔐 Admin Panel
-
-Access the admin interface at `/admin/` to manage quizzes and questions. Questions are edited inline within their quiz. The correct answer must match one of the provided options exactly.
-
----
-
-## ✅ Testing
-
-```powershell
-python manage.py test accounts quizzes
-```
-
-For detailed API testing with status codes, see `postman/` directory for the Postman collection and documentation.
-
----
-
-## 📂 Frontend Helper Files
-
-This backend repository includes configuration files to help set up the frontend development environment:
-
-- `frontend/serve.json` – Configuration for the `serve` package (preserves query parameters)
-- `frontend/start.ps1` – PowerShell script to start the frontend dev server
-
-These files should be copied to the frontend directory before running the frontend. They are not part of the actual frontend project.
+- Rename the action-named endpoints (`login/`, `logout/`, `register/`, `token/refresh/`) to resource style. This also requires a frontend change.
+- Run the real pipeline (FFmpeg, yt-dlp, Whisper, Gemini) end to end. Only mocked tests have run so far.
+- Frontend-only checklist items cannot be verified in this repository.

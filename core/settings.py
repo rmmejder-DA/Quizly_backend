@@ -48,8 +48,8 @@ INSTALLED_APPS = [
     'rest_framework',
     'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
-    'accounts',
-    'quizzes',
+    'auth_app',
+    'quiz_app',
 ]
 
 MIDDLEWARE = [
@@ -99,16 +99,25 @@ DATABASES = {
 
 AUTH_PASSWORD_VALIDATORS = [
     {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+        'NAME': (
+            'django.contrib.auth.password_validation.'
+            'UserAttributeSimilarityValidator'
+        ),
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'NAME': (
+            'django.contrib.auth.password_validation.MinimumLengthValidator'
+        ),
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+        'NAME': (
+            'django.contrib.auth.password_validation.CommonPasswordValidator'
+        ),
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+        'NAME': (
+            'django.contrib.auth.password_validation.NumericPasswordValidator'
+        ),
     },
 ]
 
@@ -130,13 +139,22 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+# Static Quizly UI. Served by core.frontend for every non-API path.
+# Override if the frontend checkout is not next to this repository.
+FRONTEND_DIR = Path(
+    os.environ.get(
+        'FRONTEND_DIR',
+        BASE_DIR.parent / 'Quizzy_frontend' / 'project.Quizly',
+    )
+)
+
 
 # Django REST framework and JWT authentication
-# Tokens travel in HTTP-only cookies, see accounts/authentication.py
+# Tokens travel in HTTP-only cookies, see auth_app/api/authentication.py
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'accounts.authentication.CookieJWTAuthentication',
+        'auth_app.api.authentication.CookieJWTAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
@@ -153,7 +171,8 @@ AUTH_COOKIE_SECURE = os.environ.get('AUTH_COOKIE_SECURE', 'False') == 'True'
 AUTH_COOKIE_SAMESITE = 'Lax'
 
 
-# CORS - the frontend is served from a local dev server and sends cookies
+# CORS - only needed if a page on another origin calls this API.
+# The bundled frontend is same-origin, so cookies work without CORS.
 
 CORS_ALLOWED_ORIGIN_REGEXES = [r'^http://(localhost|127\.0\.0\.1)(:\d+)?$']
 CORS_ALLOW_CREDENTIALS = True
@@ -164,4 +183,3 @@ CORS_ALLOW_CREDENTIALS = True
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
 GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-3.5-flash')
 WHISPER_MODEL = os.environ.get('WHISPER_MODEL', 'tiny')
-

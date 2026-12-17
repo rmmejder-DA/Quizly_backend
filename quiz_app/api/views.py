@@ -1,23 +1,21 @@
 """API views for listing, generating, reading and editing quizzes."""
 
-from rest_framework import generics
+from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from quizzes.models import Quiz
-from quizzes.permissions import IsQuizOwner
-from quizzes.serializers import QuizCreateSerializer, QuizSerializer
-from quizzes.utils import (
-    InvalidVideoError,
-    QuizGenerationError,
-    create_quiz_from_url,
-)
+from quiz_app.api.permissions import IsQuizOwner
+from quiz_app.api.serializers import QuizCreateSerializer, QuizSerializer
+from quiz_app.models import Quiz
+from quiz_app.services.errors import InvalidVideoError, QuizGenerationError
+from quiz_app.services.quiz_service import create_quiz_from_url
 
 
 class QuizListCreateView(generics.ListCreateAPIView):
     """List the user's quizzes or generate a new quiz from a YouTube URL."""
 
     serializer_class = QuizSerializer
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         """Return only the quizzes that belong to the requesting user."""
@@ -34,10 +32,17 @@ class QuizListCreateView(generics.ListCreateAPIView):
                 input_serializer.validated_data['url'], request.user
             )
         except InvalidVideoError as error:
-            return Response({'detail': str(error)}, status=400)
+            return Response(
+                {'detail': str(error)}, status=status.HTTP_400_BAD_REQUEST
+            )
         except QuizGenerationError as error:
-            return Response({'detail': str(error)}, status=500)
-        return Response(QuizSerializer(quiz).data, status=201)
+            return Response(
+                {'detail': str(error)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+        return Response(
+            QuizSerializer(quiz).data, status=status.HTTP_201_CREATED
+        )
 
 
 class QuizDetailView(generics.RetrieveUpdateDestroyAPIView):

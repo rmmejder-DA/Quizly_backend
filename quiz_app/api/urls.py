@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from quizzes.views import QuizDetailView, QuizListCreateView
+from quiz_app.api.views import QuizDetailView, QuizListCreateView
 
 urlpatterns = [
     path('quizzes/', QuizListCreateView.as_view(), name='quiz-list'),

@@ -2,7 +2,7 @@
 
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
-from accounts.utils import ACCESS_COOKIE_NAME
+from auth_app.api.cookies import ACCESS_COOKIE_NAME
 
 
 class CookieJWTAuthentication(JWTAuthentication):
