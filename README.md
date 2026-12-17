@@ -1,14 +1,14 @@
 # Quizzy Backend
 
-Django-REST-Framework-Backend für Quizzy. Aus einem YouTube-Video wird per Audio-Download, Transkription (Whisper) und KI (Google Gemini) ein Quiz mit 10 Fragen und je 4 Antwortmöglichkeiten erstellt. Damit die Generierung auf der CPU kurz bleibt, werden nur die ersten drei Minuten des Videos heruntergeladen und mit dem Whisper-Modell `tiny` transkribiert.
+A Django REST Framework backend that transforms YouTube videos into interactive quizzes. The service downloads audio from a YouTube video, transcribes it using Whisper, and leverages Google Gemini AI to generate a quiz with 10 questions and 4 multiple-choice answers each. To optimize CPU usage, only the first 3 minutes of the video are downloaded and transcribed using the `tiny` Whisper model.
 
-## Voraussetzungen
+## 📋 Requirements
 
-- Python 3.12 oder neuer
-- **FFmpeg muss global installiert und im `PATH` verfügbar sein.** yt-dlp und Whisper benötigen es zum Konvertieren der Audiodateien. Prüfen mit `ffmpeg -version`.
-- Ein Google-Gemini-API-Key
+- Python 3.12 or newer
+- **FFmpeg must be installed globally and available in `PATH`.** Both yt-dlp and Whisper need it for audio conversion. Verify with `ffmpeg -version`.
+- Google Gemini API key
 
-## Installation
+## 🚀 Setup
 
 ```powershell
 cd C:\Projekt\Quizzy_backend
@@ -17,32 +17,32 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-## Konfiguration
+## ⚙️ Configuration
 
-Im Projektordner eine Datei `.env` anlegen:
+Create a `.env` file in the project root:
 
 ```env
-GEMINI_API_KEY=dein-gemini-api-key
-# optional
-DJANGO_SECRET_KEY=ein-langer-zufaelliger-string
+GEMINI_API_KEY=your-gemini-api-key
+# Optional settings
+DJANGO_SECRET_KEY=a-long-random-string
 DJANGO_DEBUG=True
 GEMINI_MODEL=gemini-3.5-flash
 WHISPER_MODEL=tiny
-# nur bei HTTPS setzen
+# Only set for HTTPS
 AUTH_COOKIE_SECURE=False
 ```
 
-Die `.env` darf nicht ins Repository committet werden (ist in der `.gitignore` eingetragen).
+The `.env` file is in `.gitignore` and should never be committed.
 
-## So startest du alles
+## 🎯 Getting Started
 
-Du brauchst zwei Fenster. Eins für das Backend. Eins für das Frontend. Beide müssen laufen. Dann erst den Browser öffnen.
+You need **two separate terminal windows**: one for the backend, one for the frontend. Both must be running before opening your browser.
 
-Die Seite darf nur unter `127.0.0.1` geöffnet werden. Nicht unter `localhost`. Das Frontend ruft die API fest unter `http://127.0.0.1:8000/api/` auf. `localhost` und `127.0.0.1` sind für den Browser zwei verschiedene Häuser. Die Login-Kekse kommen dann nicht mit, und du wirst wieder zum Login geschickt.
+> ⚠️ **Important:** Always use `127.0.0.1` in your browser, never `localhost`. The frontend hardcodes `http://127.0.0.1:8000/api/` for API calls. For security, browsers treat `localhost` and `127.0.0.1` as different hosts, so authentication cookies won't be sent if you switch between them.
 
-### 1. Backend starten
+### Step 1: Start the Backend
 
-Öffne PowerShell. Tippe diese Zeilen nacheinander. Warte, bis eine Zeile fertig ist.
+Open PowerShell and run:
 
 ```powershell
 cd C:\Projekt\Quizzy_backend
@@ -51,84 +51,105 @@ python manage.py migrate
 python manage.py runserver 127.0.0.1:8000
 ```
 
-Fertig ist das Backend, wenn dort `Starting development server at http://127.0.0.1:8000/` steht. Dieses Fenster nicht schließen.
+✅ The backend is ready when you see: `Starting development server at http://127.0.0.1:8000/`
 
-Das Admin-Panel ist freiwillig. Dafür in einem neuen Fenster, nach `activate`:
+**Keep this window open.** Don't close it.
+
+**Optional—Create Admin User:**
+
+If you want to access `/admin/`, open a new PowerShell window and run:
 
 ```powershell
+cd C:\Projekt\Quizzy_backend
+.\.venv\Scripts\activate
 python manage.py createsuperuser
 ```
 
-### 2. Frontend starten
+### Step 2: Start the Frontend
 
-Öffne ein zweites PowerShell-Fenster. Tippe:
+> 📝 **Note:** The frontend source code lives in `C:\Projekt\Quizzy_frontend\project.Quizly`, but this repository includes helper files for easy startup.
+
+Open a new PowerShell window:
 
 ```powershell
 cd C:\Projekt\Quizzy_frontend\project.Quizly
 .\start.ps1
 ```
 
-Moment! Diese beiden Dateien sind nicht im Frontend-Ordner:
-- `C:\Projekt\Quizzy_backend\frontend\serve.json`
-- `C:\Projekt\Quizzy_backend\frontend\start.ps1`
-
-Du brauchst sie zuerst von hier:
+**First time setup:** Copy the helper files from this backend repo to the frontend directory:
 
 ```powershell
 Copy-Item C:\Projekt\Quizzy_backend\frontend\serve.json -Destination C:\Projekt\Quizzy_frontend\project.Quizly\
 Copy-Item C:\Projekt\Quizzy_backend\frontend\start.ps1 -Destination C:\Projekt\Quizzy_frontend\project.Quizly\
 ```
 
-Das Skript startet `serve` immer in diesem Ordner und nur auf `127.0.0.1:3000`. Nicht eine Ebene höher in `Quizzy_frontend` starten. Dann zeigt der Browser „Index of project.Quizly“, also eine Dateiliste, und nicht die Seite.
+✅ The frontend is ready when you see: `http://127.0.0.1:3000`
 
-Fertig ist das Frontend, wenn im Terminal `http://127.0.0.1:3000` steht. Dieses Fenster nicht schließen. Läuft `serve` schon, dort mit Strg+C beenden und `.\start.ps1` neu starten.
+**Keep this window open.** Don't close it.
 
-Die Datei `serve.json` mit `"cleanUrls": false` ist wichtig. Ohne diese Datei macht `serve` aus `quizoverview.html?id=5` die Adresse `/pages/quizoverview` und wirft die Zahl weg. Dann zeigt die Seite `undefined`.
+> ⚠️ **Important:** Always run `start.ps1` **inside** the frontend directory, not from a parent folder. Otherwise, you'll see a directory listing instead of the app.
 
-### 3. Im Browser öffnen
+### Step 3: Open in Browser
 
-Tippe genau diese Adresse in die Adresszeile:
+Navigate to:
 
-```text
+```
 http://127.0.0.1:3000
 ```
 
-Nicht `http://localhost:3000`.
+Access a quiz with its ID in the URL:
 
-Ein Quiz öffnest du nur so, mit `.html` und mit einer Zahl:
-
-```text
+```
 http://127.0.0.1:3000/pages/quizoverview.html?id=1
 ```
 
-`id=1` ist die Nummer des Quiz. Steht keine `?id=` in der Adresse, kennt die Seite kein Quiz. Dann sind Headline und Description `undefined`.
+---
 
-## Endpoints
+## 📡 API Endpoints
 
-Alle Endpoints liegen unter `/api/`. Die Authentifizierung läuft über die HTTP-only-Cookies `access_token` und `refresh_token`.
+All endpoints are under `/api/`. Authentication uses HTTP-only cookies: `access_token` and `refresh_token`.
 
-| Methode | Pfad | Beschreibung | Auth |
-|---|---|---|---|
-| POST | `/api/register/` | Registrierung (`username`, `email`, `password`, `confirmed_password`) | nein |
-| POST | `/api/login/` | Login (`username`, `password`), setzt Cookies | nein |
-| POST | `/api/logout/` | Logout, invalidiert alle Tokens des Users | ja |
-| POST | `/api/token/refresh/` | Erneuert das Access-Cookie über das Refresh-Cookie | nein |
-| GET | `/api/quizzes/` | Eigene Quizze auflisten | ja |
-| POST | `/api/quizzes/` | Quiz aus YouTube-URL erstellen (`url`) | ja |
-| GET | `/api/quizzes/<id>/` | Quiz mit Fragen abrufen | ja, nur Besitzer |
-| PATCH | `/api/quizzes/<id>/` | `title` und `description` ändern | ja, nur Besitzer |
-| DELETE | `/api/quizzes/<id>/` | Quiz löschen | ja, nur Besitzer |
+| Method | Path | Description | Requires Auth |
+|--------|------|-------------|---------------|
+| POST | `/api/register/` | Register new user (`username`, `email`, `password`, `confirmed_password`) | ❌ |
+| POST | `/api/login/` | Login and set cookies (`username`, `password`) | ❌ |
+| POST | `/api/logout/` | Invalidate all user tokens | ✅ |
+| POST | `/api/token/refresh/` | Refresh access token using refresh token | ❌ |
+| GET | `/api/quizzes/` | List user's quizzes | ✅ |
+| POST | `/api/quizzes/` | Create quiz from YouTube URL (`url`) | ✅ |
+| GET | `/api/quizzes/<id>/` | Retrieve quiz and questions | ✅ Owner only |
+| PATCH | `/api/quizzes/<id>/` | Update title and description | ✅ Owner only |
+| DELETE | `/api/quizzes/<id>/` | Delete quiz | ✅ Owner only |
 
-PUT ist bewusst nicht erlaubt, die API sieht nur PATCH vor.
+**Note:** PUT requests are intentionally not supported; use PATCH instead.
 
-Fehlerfälle beim Erstellen: ungültige YouTube-URL oder Download-Fehler liefern 400. Fehler bei der KI-Antwort liefern 500.
+**Error Handling:**
+- Invalid YouTube URL or download failure: `400 Bad Request`
+- AI generation failure: `500 Internal Server Error`
 
-## Admin
+---
 
-Unter `/admin/` lassen sich Quizze und deren Fragen bearbeiten. Fragen werden direkt im Quiz als Inline-Formular gepflegt. Die Antwort muss exakt einer der Optionen entsprechen.
+## 🔐 Admin Panel
 
-## Tests
+Access the admin interface at `/admin/` to manage quizzes and questions. Questions are edited inline within their quiz. The correct answer must match one of the provided options exactly.
+
+---
+
+## ✅ Testing
 
 ```powershell
 python manage.py test accounts quizzes
 ```
+
+For detailed API testing with status codes, see `postman/` directory for the Postman collection and documentation.
+
+---
+
+## 📂 Frontend Helper Files
+
+This backend repository includes configuration files to help set up the frontend development environment:
+
+- `frontend/serve.json` – Configuration for the `serve` package (preserves query parameters)
+- `frontend/start.ps1` – PowerShell script to start the frontend dev server
+
+These files should be copied to the frontend directory before running the frontend. They are not part of the actual frontend project.
